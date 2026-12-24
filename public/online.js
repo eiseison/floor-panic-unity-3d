@@ -207,3 +207,30 @@ function friendsPanel(){
  }
 }
 
+/* Unity calls requestPointerLock without observing browser promise rejections. */
+{
+ const canvas=$('app'),lock=canvas.requestPointerLock?.bind(canvas);
+ if(lock){
+   let pending=false,last=0;
+   const tip=document.createElement('div');
+   tip.textContent='マウス固定が使えません。右ボタンを押しながら視点を動かせます。';
+   tip.style.cssText='position:fixed;bottom:12%;left:50%;transform:translateX(-50%);background:#271855ed;padding:10px 16px;border-radius:18px;font-size:14px;pointer-events:none;max-width:90vw;text-align:center';
+   tip.hidden=true;document.body.append(tip);
+   canvas.requestPointerLock=function(options){
+     if(pending||document.pointerLockElement===canvas)return;
+     pending=true;
+     const failed=err=>{
+       pending=false;
+       if(Date.now()-last<15000)return;
+       last=Date.now();console.warn('Mouse capture unavailable',err?.name);
+       tip.hidden=false;setTimeout(()=>tip.hidden=true,3400);
+     };
+     try{
+       const promise=lock(options);
+       if(promise?.then)return promise.then(()=>{pending=false;tip.hidden=true},failed);
+       pending=false;
+     }catch(e){failed(e)}
+   };
+   canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ }
+}
