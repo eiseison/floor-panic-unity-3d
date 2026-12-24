@@ -23,7 +23,7 @@ function share(){
 function connect(code,after){
  stop();panel('接続中…','部屋を準備しています。',null);
  if(!window.Peer){panel('接続できません','再読み込みしてください。',null);return}
- let p=peer=new Peer(undefined,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+ stopNames();let p=peer=new Peer(undefined,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
  host=!code;
  let failed=()=>fail(p,'部屋が見つからないか、直接接続できない回線です。招待リンクと接続を確認してください。');
  timeout=setTimeout(failed,24000);
@@ -66,8 +66,8 @@ function connect(code,after){
 window.floorCall=(op,value)=>{
  switch(op){
  case 6:editName(value);break;
- case 7:myName=value;break;
- case 8:inGame=true;hide();break;
+ case 7:if(myName!==value)stopNames();myName=value;break;
+ case 8:stopNames();inGame=true;hide();break;
  case 9:inGame=false;break;
  case 10:friendsPanel();break;
  case 0:inGame=false;stop();break;
@@ -128,6 +128,48 @@ function availability(){
  let e=$('friends').querySelector('b');
  if(e)e.textContent=!enabled?'招待の受信はオフです':connected?'招待を受け取れます　｜　'+myName:'接続中です…'
 }
+let aliasPeer=null,aliasTimer,aliasVersion=0,aliasState='',waitingName=false;
+function nameKey(s){return s.trim().normalize('NFKC').toLowerCase()}
+async function aliasId(s){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('floorpanic:name:v1:'+nameKey(s)));
+ return 'fp-name-'+Array.from(new Uint8Array(hash).slice(0,16),x=>x.toString(16).padStart(2,'0')).join('')
+}
+function stopNames(){
+ aliasVersion++;clearTimeout(aliasTimer);let old=aliasPeer;aliasPeer=null;aliasState='';waitingName=false;old?.destroy()
+}
+function refreshNames(){
+ if(room.open&&$('heading').textContent==='フレンド一覧')friendsPanel()
+}
+async function enableNames(){
+ if(waitingName){stopNames();refreshNames();return}
+ if(!connected)return status('フレンド通信の接続を待ってください。');
+ if(!cleanName(myName)||myName==='プレイヤー')return status('先に設定で自分のニックネームを決めてください。');
+ const version=++aliasVersion;
+ waitingName=true;aliasState='受付を準備中…';refreshNames();
+ function failed(text){if(version!==aliasVersion)return;stopNames();refreshNames();status(text)}
+ try{
+  let id=await aliasId(myName);
+  if(version!==aliasVersion||!enabled)return;
+  let p=aliasPeer=new Peer(id,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+  p.on('error',e=>failed(e.type==='unavailable-id'?'同じ名前で受付中の人がいます。名前を変えるかコードを使ってください。':'名前の受付を開始できませんでした。'));
+  p.on('disconnected',()=>failed('名前での受付が終了しました。'));
+  p.on('open',()=>{
+   if(p!==aliasPeer)return;
+   aliasState='「'+myName+'」で受付中（５分間）';refreshNames();
+   aliasTimer=setTimeout(()=>failed('５分たったので受付を終了しました。'),300000)
+  });
+  wireInbox(p,true)
+ }catch{failed('名前での受付を開始できませんでした。コードでも登録できます。')}
+}
+let lastSearch=0;
+async function addName(s){
+ const term=cleanName(s);
+ if(term===''||term!==s.trim().normalize('NFC')||nameKey(term)===nameKey(myName))return status('自分以外の友だちの名前を正しく入力してください。');
+ if(Date.now()-lastSearch<3000)return status('少し待ってからもう一度お試しください。');
+ lastSearch=Date.now();
+ try{let dest=await aliasId(term);if(enabled&&room.open&&$('heading').textContent==='フレンド一覧')sendTo(null,'add',dest,term)}
+ catch{status('名前で申請できませんでした。コードでも登録できます。')}
+}
 function listen(){
  if(mail&&!mail.destroyed)return;
  if(!window.Peer){status('通信機能を読み込めませんでした');return}
@@ -135,15 +177,20 @@ function listen(){
  p.on('open',()=>{if(mail===p){connected=true;availability()}});
  p.on('disconnected',()=>{if(mail===p){connected=false;availability();setTimeout(()=>{if(mail===p&&p.disconnected&&!p.destroyed)p.reconnect()},3000)}});
  p.on('error',e=>{if(p!==mail)return;
- if(e.type==='peer-unavailable'){status('相手が不在か、コードが違います。');return}
+ if(e.type==='peer-unavailable'){status('名前の受付がオフか、相手が不在です。名前やコードも確認してください。');return}
  if(e.type==='unavailable-id'){connected=false;availability();status('同じブラウザの別タブで受信中です。１つだけ開いてください。');return}
  status('フレンド通信に失敗しました。受信を一度オフにして再接続してください。')});
+ wireInbox(p,false)
+}
+function wireInbox(p,byName){
+ const current=()=>enabled&&(byName?p===aliasPeer:p===mail);
  p.on('connection',a=>{
  let id=a.peer.slice(4);
- if(p!==mail||!enabled||!validID(id)||a.peer!=='fp3-'+id||id===uid)return a.close();
+ if(!current()||!validID(id)||a.peer!=='fp3-'+id||id===uid)return a.close();
  let seen=false;a.on('error',()=>{});a.on('data',msg=>{
- if(seen||!enabled||mail!==p||!msg||typeof msg!=='object')return;seen=true;
- const reply=result=>{if(a.open)a.send({result,name:myName});setTimeout(()=>a.close(),900)};
+ if(seen||!current()||!msg||typeof msg!=='object')return;seen=true;
+ if(byName&&(msg.kind!=='add'||typeof msg.target!=='string'||nameKey(msg.target)!==nameKey(myName)))return a.close();
+ const reply=result=>{if(a.open)a.send(result==='yes'?{result,name:myName,id:uid}:{result});setTimeout(()=>a.close(),900)};
  if(inGame||((up||peer)&&!(host&&up&&!playing&&msg.kind==='add'))||answer||room.open&&$('heading').textContent!=='フレンド一覧')return reply('busy');
  let name=cleanName(msg.name);if(!name)return reply('no');
  let add=msg.kind==='add';
@@ -157,26 +204,30 @@ function listen(){
  if(ok&&!add)connect(msg.key);else if(back)friendsPanel()
  }
  answer=finish;let timer=setTimeout(()=>finish(false),60000);
- panel(add?'フレンド申請':'対戦のお誘い',add?name+' さんから申請が届きました。コード末尾 '+id.slice(-6)+' を友だちと確認してね。':book[id]+' さんが招待しています。一緒に遊びますか？',null,add?'承認する':'参加する',()=>finish(true));
+ panel(add?'フレンド申請':'対戦のお誘い',add?name+' さんから申請が届きました。友だちの画面にも「'+id.slice(-6)+'」と出ているか確認してね。':book[id]+' さんが招待しています。一緒に遊びますか？',null,add?'承認する':'参加する',()=>finish(true));
  $('close').textContent='断る';$('close').onclick=()=>finish(false);
  a.on('close',()=>finish(false))
  })
  })
 }
-function sendTo(id,kind){
+function sendTo(id,kind,dest='',target=''){
  if(!connected||!mail){status('受信をオンにして接続を待ってください。');return}
  if(kind==='invite'&&!up){connect('',()=>{friendsPanel();sendTo(id,kind)});return}
  if(kind==='invite'&&(!host||playing||conn[1]&&conn[2])){status('今は招待できません。部屋の空きを確認してください。');return}
- const a=mail.connect('fp3-'+id,{reliable:true});if(!a){status('接続できませんでした。');return}
+ const a=mail.connect(dest||'fp3-'+id,{reliable:true});if(!a){status('接続できませんでした。');return}
  let done=false,session=peer;
  function end(s){if(done)return;done=true;clearTimeout(timer);status(s);a.close()}
  const timer=setTimeout(()=>end('応答がありません。相手がゲームを開いているか確認してください。'),68000);
  status('相手に接続中…');
  a.on('open',()=>{if(kind==='invite'&&(!up||peer!==session))return end('部屋が閉じられました。');
- a.send({kind,name:myName,key:kind==='invite'?peer.id:''});status(kind==='add'?'申請を送りました。':'招待を送りました。')});
+ a.send({kind,target,name:myName,key:kind==='invite'?peer.id:''});status(kind==='add'?'申請を送りました。確認用の６文字は「'+uid.slice(-6)+'」です。':'招待を送りました。')});
  a.on('data',r=>{
  if(done||!r)return;
  if(r.result==='yes'&&kind==='add'){
+ if(dest){
+   if(!validID(r.id)||r.id===uid||nameKey(cleanName(r.name))!==nameKey(target))return end('名前を確認できませんでした。');
+   id=r.id
+ }
  book[id]=cleanName(r.name)||'フレンド';put('contacts',book);
  if(room.open&&$('heading').textContent==='フレンド一覧')friendsPanel();
  end('登録しました。名前の横の「招待」で遊べます。')
@@ -185,18 +236,23 @@ function sendTo(id,kind){
  a.on('error',()=>end('接続できませんでした。'));a.on('close',()=>end('通信が切れました。'))
 }
 function friendsPanel(){
- panel('フレンド一覧','知っている友だちだけにコードを教えてね。直接通信で相手にＩＰアドレスが伝わります。',null);
+ panel('フレンド一覧','直接通信で相手にＩＰアドレスが伝わります。知っている友だちとだけ使い、本名は使わないでね。',null);
  let box=$('friends');el(box,'b');availability();
  const row=line();
  addButton(row,enabled?'受信をオフにする':'招待の受信をオンにする',()=>{
- enabled=!enabled;put('enabled',enabled);if(enabled)listen();else{let old=mail;mail=null;connected=false;old?.destroy()}friendsPanel()
+ enabled=!enabled;put('enabled',enabled);if(enabled)listen();else{stopNames();let old=mail;mail=null;connected=false;old?.destroy()}friendsPanel()
  },enabled?'alt':'');
  if(host&&up)addButton(row,'招待リンクを表示',share,'alt');
- if(!enabled){el(box,'small','２人とも受信をオンにして、初回だけコードで登録します。');return}
+ if(!enabled){el(box,'small','２人とも受信をオンにして、名前かコードで登録できます。');return}
  if(!connected&&(!mail||mail.destroyed))listen();
- let mine=line(),mineText=el(mine,'input');mineText.value=uid;mineText.readOnly=true;mineText.setAttribute('aria-label','自分のフレンドコード');
+ let nameRow=line(),who=el(nameRow,'input');who.placeholder='友だちの名前';who.setAttribute('aria-label','友だちの名前');who.autocomplete='off';who.maxLength=15;
+ addButton(nameRow,'名前で申請',()=>addName(who.value));
+ let nameLine=line();
+ addButton(nameLine,waitingName?'受付をやめる':'名前で申請を受ける（５分）',enableNames,waitingName?'alt':'');
+ el(box,'small',aliasState||'受け取る人が上のボタンを押し、送る人が相手の名前を入力します。');
+ let options=el(box,'details');el(options,'summary','フレンドコードを使う');let mine=el(options,'div','','line'),mineText=el(mine,'input');mineText.value=uid;mineText.readOnly=true;mineText.setAttribute('aria-label','自分のフレンドコード');
  let cp=addButton(mine,'自分のコードをコピー',async()=>{try{await navigator.clipboard.writeText(uid);cp.textContent='コピーしました'}catch{mineText.select();status('選択したコードをコピーしてください。')}},'alt');
- let add=line(),field=el(add,'input');field.placeholder='友だちのコードを貼り付け';field.setAttribute('aria-label','友だちのコード');field.autocomplete='off';
+ let add=el(options,'div','','line'),field=el(add,'input');field.placeholder='友だちのコードを貼り付け';field.setAttribute('aria-label','友だちのコード');field.autocomplete='off';
  addButton(add,'申請する',()=>{let id=field.value.trim().toLowerCase();if(!validID(id)||id===uid||book[id])return status('未登録の友だちのコードを入力してください。');sendTo(id,'add')});
  el(box,'output','ゲームを開いている相手に届きます。登録はこのブラウザに保存されます。');
  for(let [id,name] of Object.entries(book)){
