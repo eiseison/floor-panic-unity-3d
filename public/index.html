@@ -22,7 +22,7 @@ dialog{max-height:92dvh;overflow:auto;padding:16px 20px}dialog h2{margin:2px 0 8
 <div id="rotate">画面を横向きにしてね</div>
 <dialog id="room"><h2 id="heading"></h2><p id="info"></p><input id="url" aria-label="ニックネーム" autocomplete="off" spellcheck="false"><div id="friends"></div><button id="action"></button><button id="close">閉じる</button></dialog>
 <script src="peer.js"></script>
-<script src="online.js?v=8"></script>
+<script src="online.js?v=9"></script>
 <script src="Build/UnityRelease.loader.js?v=7"></script>
 <script>
 createUnityInstance($('app'),{dataUrl:'Build/UnityRelease.data?v=7',frameworkUrl:'Build/UnityRelease.framework.js?v=7',codeUrl:'Build/UnityRelease.wasm?v=7',streamingAssetsUrl:'StreamingAssets',companyName:'Floor Panic',productName:'Floor Panic',productVersion:'1.0',devicePixelRatio:Math.min(devicePixelRatio,1.5)},p=>{$('load').value=p;$('msg').textContent='読み込み中　'+Math.round(100*p)+'％'}).then(u=>{unity=u;startup();$('splash').hidden=true;$('app').focus();}).catch(e=>{$('msg').textContent='読み込めませんでした。WebGL 2対応ブラウザで開き直してください。';console.error(e)});

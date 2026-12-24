@@ -18,7 +18,7 @@ function fail(p,message='通信が切れました。もう一度招待してく�
 function connect(code,after,ticket){
  stop();panel('接続中…','フレンドとの接続を準備しています。',null);
  if(!window.Peer){panel('接続できません','再読み込みしてください。',null);return}
- stopNames();let p=peer=new Peer(undefined,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+ let p=peer=new Peer(undefined,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
  host=!code;
  let failed=()=>fail(p,'招待が終了したか、直接通信できませんでした。');
  timeout=setTimeout(failed,24000);
@@ -37,6 +37,8 @@ function connect(code,after,ticket){
  const f=JSON.parse(s);
  if(![1,2].includes(f.seat)||!Array.isArray(f.names)||f.names.length!==3||f.names.some(n=>typeof n!=='string'||n.length>32))return;
  if(f.playing&&(!f.game||f.game.p?.length!==3||f.game.end?.length!==432||![-1,0,1,2].includes(f.game.winner)))return;
+ if(f.playing&&!inGame)pauseNames();
+ if(!f.playing&&inGame)resumeNames();
  if(!up){clearTimeout(timeout);up=true;hide()}stamp=Date.now();notify('3'+s)
  }catch{}
  })
@@ -65,10 +67,10 @@ window.floorCall=(op,value)=>{
  switch(op){
  case 6:editName(value);break;
  case 7:if(myName!==value)stopNames();myName=value;break;
- case 8:passes.clear();stopNames();inGame=true;hide();break;
- case 9:inGame=false;break;
+ case 8:passes.clear();pauseNames();hide();break;
+ case 9:resumeNames();break;
  case 10:found=null;searchText='';searchSeq++;friendsPanel();break;
- case 0:inGame=false;stop();break;
+ case 0:stop();resumeNames();break;
  case 4:if(up&&host){const f=JSON.parse(value);playing=f.playing;conn.forEach((a,i)=>{if(playing&&a&&f.present&&!f.present[i]){a.close();return}if(a?.open&&(a.bufferSize||0)<3){f.seat=i;a.send(JSON.stringify(f))}})}break;
  case 5:if(up&&!host&&conn[0]?.open)conn[0].send(value);break;
  }
@@ -132,14 +134,26 @@ function nameButton(){
  if(!connected){requestNames=true;listen();status('接続したら名前の受付を開始します。');return}
  enableNames()
 }
-let aliasPeer=null,aliasTimer,aliasVersion=0,aliasState='',waitingName=false;
+let resumeSearch=false,aliasPeer=null,aliasVersion=0,aliasState='',waitingName=false;
 function nameKey(s){return s.trim().normalize('NFKC').toLowerCase()}
 async function aliasId(s){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('floorpanic:name:v1:'+nameKey(s)));
  return 'fp-name-'+Array.from(new Uint8Array(hash).slice(0,16),x=>x.toString(16).padStart(2,'0')).join('')
 }
 function stopNames(){
- requestNames=false;aliasVersion++;clearTimeout(aliasTimer);let old=aliasPeer;aliasPeer=null;aliasState='';waitingName=false;old?.destroy()
+ resumeSearch=false;requestNames=false;aliasVersion++;let old=aliasPeer;aliasPeer=null;aliasState='';waitingName=false;old?.destroy()
+}
+function pauseNames(){
+ if(inGame)return;
+ inGame=true;
+ const wasOn=waitingName||requestNames;
+ stopNames();resumeSearch=wasOn
+}
+function resumeNames(){
+ inGame=false;
+ if(!resumeSearch||!enabled)return;
+ resumeSearch=false;
+ if(connected)enableNames();else requestNames=true
 }
 function refreshNames(){
  if(room.open&&$('heading').textContent==='フレンド一覧')friendsPanel()
@@ -159,8 +173,7 @@ async function enableNames(){
   p.on('disconnected',()=>failed('名前での受付が終了しました。'));
   p.on('open',()=>{
    if(p!==aliasPeer)return;
-   aliasState='「'+myName+'」で受付中（５分間）';refreshNames();
-   aliasTimer=setTimeout(()=>failed('５分たったので受付を終了しました。'),300000)
+   aliasState='「'+myName+'」で受付中';refreshNames();
   });
   wireInbox(p,true)
  }catch{failed('名前での受付を開始できませんでした。コードでも登録できます。')}
@@ -224,7 +237,7 @@ function wireInbox(p,byName){
  }
  if(byName&&(msg.kind!=='add'||typeof msg.target!=='string'||nameKey(msg.target)!==nameKey(myName)))return a.close();
  const reply=result=>{if(a.open)a.send(result==='yes'?{result,name:myName,id:uid}:{result});setTimeout(()=>a.close(),900)};
- if(inGame||((up||peer)&&!(host&&up&&!playing&&msg.kind==='add'))||answer||room.open&&$('heading').textContent!=='フレンド一覧')return reply('busy');
+ if(inGame||((up||peer)&&!(up&&!playing&&msg.kind==='add'))||answer||room.open&&$('heading').textContent!=='フレンド一覧')return reply('busy');
  let name=cleanName(msg.name);if(!name)return reply('no');
  let add=msg.kind==='add';
  if(!add&&(msg.kind!=='invite'||!book[id]||!validID(msg.ticket)||typeof msg.key!=='string'||!/^[a-z0-9-]{12,80}$/i.test(msg.key)))return reply('no');
@@ -281,8 +294,8 @@ function friendsPanel(){
  panel('フレンド一覧','直接通信で相手にＩＰアドレスが伝わります。知っている友だちとだけ使い、本名は使わないでね。',null);
  let box=$('friends');el(box,'b');availability();
  const top=line('receive');
- addButton(top,waitingName?'受付をやめる':'名前で見つけてもらう（５分）',nameButton,waitingName?'alt':'');
- el(top,'small',aliasState||'検索される人が押すと受信がオンになり、５分間だけ名前で見つけられます。');
+ addButton(top,waitingName?'受付をやめる':'名前で見つけてもらう',nameButton,waitingName?'alt':'');
+ el(top,'small',aliasState||'このページを開いている間、待機中は名前で検索できます。「受付をやめる」で停止できます。');
  const row=line('receive');
  addButton(row,enabled?'受信をオフにする':'招待の受信をオンにする',()=>{
  found=null;searchText="";searchSeq++;enabled=!enabled;put('enabled',enabled);if(enabled)listen();else{stopNames();let old=mail;mail=null;connected=false;old?.destroy()}friendsPanel()
