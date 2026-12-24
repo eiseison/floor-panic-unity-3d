@@ -46,7 +46,7 @@ function connect(code,after,ticket){
  a.on('open',()=>{
  if(p!==peer)return a.close();
  const key=a.metadata?.ticket, pass=passes.get(key);
- if(!pass||pass.until<Date.now()||!book[pass.id])return a.close();
+ if(inGame||!pass||pass.until<Date.now()||!book[pass.id])return a.close();
  passes.delete(key);
  let i=!conn[1]?1:!conn[2]?2:0;
  if(!i||playing){a.send('full');setTimeout(()=>a.close(),600);return}
@@ -65,11 +65,11 @@ window.floorCall=(op,value)=>{
  switch(op){
  case 6:editName(value);break;
  case 7:if(myName!==value)stopNames();myName=value;break;
- case 8:stopNames();inGame=true;hide();break;
+ case 8:passes.clear();stopNames();inGame=true;hide();break;
  case 9:inGame=false;break;
  case 10:friendsPanel();break;
  case 0:inGame=false;stop();break;
- case 4:if(up&&host){const f=JSON.parse(value);playing=f.playing;conn.forEach((a,i)=>{if(a?.open&&(a.bufferSize||0)<3){f.seat=i;a.send(JSON.stringify(f))}})}break;
+ case 4:if(up&&host){const f=JSON.parse(value);playing=f.playing;conn.forEach((a,i)=>{if(playing&&a&&f.present&&!f.present[i]){a.close();return}if(a?.open&&(a.bufferSize||0)<3){f.seat=i;a.send(JSON.stringify(f))}})}break;
  case 5:if(up&&!host&&conn[0]?.open)conn[0].send(value);break;
  }
 };
