@@ -67,7 +67,7 @@ window.floorCall=(op,value)=>{
  case 7:if(myName!==value)stopNames();myName=value;break;
  case 8:passes.clear();stopNames();inGame=true;hide();break;
  case 9:inGame=false;break;
- case 10:friendsPanel();break;
+ case 10:found=null;searchText='';searchSeq++;friendsPanel();break;
  case 0:inGame=false;stop();break;
  case 4:if(up&&host){const f=JSON.parse(value);playing=f.playing;conn.forEach((a,i)=>{if(playing&&a&&f.present&&!f.present[i]){a.close();return}if(a?.open&&(a.bufferSize||0)<3){f.seat=i;a.send(JSON.stringify(f))}})}break;
  case 5:if(up&&!host&&conn[0]?.open)conn[0].send(value);break;
@@ -115,10 +115,22 @@ url.addEventListener('compositionstart',()=>composing=true);
 url.addEventListener('compositionend',()=>composing=false);
 room.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')e.stopPropagation()});
 const baseClose=$('close').onclick;
-function status(s){let out=$('friends').querySelector('output');if(out)out.textContent=s}
+function status(s){
+ if(!room.open||$('heading').textContent!=='フレンド一覧')return;
+ let out=$('friends').querySelector('output');
+ if(out){out.textContent=s;out.scrollIntoView?.({block:'nearest'})}
+}
 function availability(){
  let e=$('friends').querySelector('b');
  if(e)e.textContent=!enabled?'招待の受信はオフです':connected?'招待を受け取れます　｜　'+myName+' #'+uid.slice(-6):'接続中です…'
+}
+let requestNames=false,searchText='',searchSeq=0,found=null;
+function nameButton(){
+ if(!enabled){
+    enabled=true;put('enabled',true);friendsPanel()
+ }
+ if(!connected){requestNames=true;listen();status('接続したら名前の受付を開始します。');return}
+ enableNames()
 }
 let aliasPeer=null,aliasTimer,aliasVersion=0,aliasState='',waitingName=false;
 function nameKey(s){return s.trim().normalize('NFKC').toLowerCase()}
@@ -127,7 +139,7 @@ async function aliasId(s){
  return 'fp-name-'+Array.from(new Uint8Array(hash).slice(0,16),x=>x.toString(16).padStart(2,'0')).join('')
 }
 function stopNames(){
- aliasVersion++;clearTimeout(aliasTimer);let old=aliasPeer;aliasPeer=null;aliasState='';waitingName=false;old?.destroy()
+ requestNames=false;aliasVersion++;clearTimeout(aliasTimer);let old=aliasPeer;aliasPeer=null;aliasState='';waitingName=false;old?.destroy()
 }
 function refreshNames(){
  if(room.open&&$('heading').textContent==='フレンド一覧')friendsPanel()
@@ -156,27 +168,31 @@ async function enableNames(){
 let lastSearch=0;
 async function addName(s){
  const term=cleanName(s);
+ if(!enabled||!connected)return status('先に招待の受信をオンにして接続を待ってね。');
+ if(!term)return status('検索する友だちの名前を入力してね。');
+ if(nameKey(term)===nameKey(myName))return status('自分と同じ名前です。設定で別々の名前にしてね。');
  if(term===''||term!==s.trim().normalize('NFC')||nameKey(term)===nameKey(myName))return status('自分以外の友だちの名前を正しく入力してください。');
  if(Date.now()-lastSearch<3000)return status('少し待ってからもう一度お試しください。');
  lastSearch=Date.now();
- try{let dest=await aliasId(term);if(enabled&&room.open&&$('heading').textContent==='フレンド一覧'){
+ const seq=++searchSeq;found=null;searchText=s;
+ $('friends').querySelector('.match')?.remove();
+ try{let dest=await aliasId(term);if(seq===searchSeq&&enabled&&room.open&&$('heading').textContent==='フレンド一覧'){
     if(!connected)return status('受信をオンにしてください。');
-    const a=mail.connect(dest,{reliable:true});if(!a)return;
+    const a=mail.connect(dest,{reliable:true});if(!a)return status("未接続です。受信を一度オフにしてからオンにしてね。");
     let finished=false;
     function finish(){finished=true;a.close()}
     status('検索中…');
-    setTimeout(()=>{if(!finished){finish();status('見つかりませんでした。相手の名前の受付を確認してください。')}},9500);
-    a.on('error',()=>{finish();status('相手に接続できませんでした。')});
+    setTimeout(()=>{if(!finished){finish();if(seq===searchSeq)status('見つかりません。友だちの画面に「受付中」と出ている間に、表示された名前を入力してね。つながらない時はフレンドコードでも申請できます。')}},15000);
+    a.on('error',()=>{if(finished)return;finish();if(seq===searchSeq)status('相手に接続できません。受付中か確認して再検索してね。')});
     a.on('open',()=>a.send({kind:'find',target:term}));
     a.on('data',r=>{
-      if(finished||!r||!validID(r.id)||nameKey(cleanName(r.name))!==nameKey(term))return;
+      if(seq!==searchSeq||finished||!r||!validID(r.id)||nameKey(cleanName(r.name))!==nameKey(term))return;
       finish();
       if(!enabled||!room.open||$('heading').textContent!=='フレンド一覧')return;
       if(book[r.id])return status('すでに登録されています。');
-      friendsPanel();
-      status('短いＩＤを友だちに確認してから申請してください。');
-      let result=line('who');el(result,'span',cleanName(r.name)+'　#'+r.id.slice(-6));
-      addButton(result,'申請する',()=>{friendsPanel();sendTo(r.id,'add')})
+      found={name:cleanName(r.name),id:r.id};friendsPanel();
+      status('友だちと６文字のＩＤを確認してから申請してね。');
+      $('friends').querySelector('.match')?.scrollIntoView?.({block:'center'})
     })
  }}
  catch{status('名前で申請できませんでした。コードでも登録できます。')}
@@ -185,7 +201,7 @@ function listen(){
  if(mail&&!mail.destroyed)return;
  if(!window.Peer){status('通信機能を読み込めませんでした');return}
  const p=mail=new Peer('fp3-'+uid,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
- p.on('open',()=>{if(mail===p){connected=true;availability();refreshNames()}});
+ p.on('open',()=>{if(mail===p){connected=true;availability();refreshNames();if(requestNames){requestNames=false;enableNames()}}});
  p.on('disconnected',()=>{if(mail===p){connected=false;availability();setTimeout(()=>{if(mail===p&&p.disconnected&&!p.destroyed)p.reconnect()},3000)}});
  p.on('error',e=>{if(p!==mail)return;
  if(e.type==='peer-unavailable')return;
@@ -264,18 +280,20 @@ function sendTo(id,kind,dest='',target=''){
 function friendsPanel(){
  panel('フレンド一覧','直接通信で相手にＩＰアドレスが伝わります。知っている友だちとだけ使い、本名は使わないでね。',null);
  let box=$('friends');el(box,'b');availability();
- const row=line();
+ const top=line('receive');
+ addButton(top,waitingName?'受付をやめる':'名前で見つけてもらう（５分）',nameButton,waitingName?'alt':'');
+ el(top,'small',aliasState||'検索される人が押すと受信がオンになり、５分間だけ名前で見つけられます。');
+ const row=line('receive');
  addButton(row,enabled?'受信をオフにする':'招待の受信をオンにする',()=>{
- enabled=!enabled;put('enabled',enabled);if(enabled)listen();else{stopNames();let old=mail;mail=null;connected=false;old?.destroy()}friendsPanel()
+ found=null;searchText="";searchSeq++;enabled=!enabled;put('enabled',enabled);if(enabled)listen();else{stopNames();let old=mail;mail=null;connected=false;old?.destroy()}friendsPanel()
  },enabled?'alt':'');
  
- if(!enabled){el(box,'small','２人とも受信をオンにして、名前かコードで登録できます。');return}
+ if(!enabled){el(box,'small','友だちを探す人は「招待の受信をオンにする」を押してね。');return}
  if(!connected&&(!mail||mail.destroyed))listen();
- let nameRow=line(),who=el(nameRow,'input');who.placeholder='友だちの名前';who.setAttribute('aria-label','友だちの名前');who.autocomplete='off';who.maxLength=15;
+ let nameRow=line('receive'),who=el(nameRow,'input');who.placeholder='友だちの名前';who.setAttribute('aria-label','友だちの名前');who.autocomplete='off';who.maxLength=15;who.value=searchText;
+ who.addEventListener('input',()=>{searchText=who.value;found=null;searchSeq++;box.querySelector('.match')?.remove()});
+ who.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addName(who.value)}});
  addButton(nameRow,'名前で検索',()=>addName(who.value));
- let nameLine=line();
- addButton(nameLine,waitingName?'受付をやめる':'名前の検索を許可（５分）',enableNames,waitingName?'alt':'');
- el(box,'small',aliasState||'受け取る人が上のボタンを押し、送る人が相手の名前で検索します。');
  let options=el(box,'details');el(options,'summary','フレンドコードを使う');let mine=el(options,'div','','line'),mineText=el(mine,'input');mineText.value=uid;mineText.readOnly=true;mineText.setAttribute('aria-label','自分のフレンドコード');
  let cp=addButton(mine,'自分のコードをコピー',async()=>{try{await navigator.clipboard.writeText(uid);cp.textContent='コピーしました'}catch{mineText.select();status('選択したコードをコピーしてください。')}},'alt');
  let add=el(options,'div','','line'),field=el(add,'input');field.placeholder='友だちのコードを貼り付け';field.setAttribute('aria-label','友だちのコード');field.autocomplete='off';
@@ -296,6 +314,10 @@ function friendsPanel(){
  }
  addButton(r,'招待',()=>sendTo(id,'invite'));
  let del=addButton(r,'削除',()=>{if(del.textContent==='削除'){del.textContent='削除する';return}delete book[id];put('contacts',book);friendsPanel()},'remove')
+ }
+ if(found&&!book[found.id]){
+    const r=found,result=line('who match');el(result,'span',r.name+'　#'+r.id.slice(-6));
+    addButton(result,'申請する',()=>{found=null;friendsPanel();sendTo(r.id,'add')})
  }
 }
 
