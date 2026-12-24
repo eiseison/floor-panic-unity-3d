@@ -14,15 +14,16 @@ dialog{border:4px solid #261853;border-radius:26px;color:#291956;text-align:cent
 button,input{font:inherit;color:inherit;padding:12px;border-radius:14px;border:2px solid #271a55}button{background:#ffdc38;cursor:pointer;margin:6px;box-shadow:0 3px #25144c}input{width:100%;font-weight:500;margin:0 0 12px}#close{background:white}
 [hidden]{display:none!important}#rotate{display:none}
 @media(orientation:portrait) and (pointer:coarse){#rotate{position:fixed;inset:0;display:grid;place-content:center;background:#291956;z-index:3}}
-</style></head>
+dialog{max-height:92dvh;overflow:auto;padding:16px 20px}dialog h2{margin:2px 0 8px}dialog p{margin:10px auto;font-size:15px}#friends{display:grid;gap:10px}#friends:empty{display:none}.line{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap}.line span{flex:1;text-align:left;overflow-wrap:anywhere}.line button{padding:8px 12px;margin:1px;font-size:15px}.alt{background:#efedff}.line input{width:10rem;flex:1;margin:0;min-width:140px;font-size:15px}#friends small{font-size:14px}#friends output{color:#71316a;font-size:15px}#friends button:disabled{opacity:.6;cursor:wait}#url{font-size:16px}#friends b{background:#ecf9ff;border-radius:10px;padding:9px}#friends .who{background:#e8fbf4;padding:10px;border-radius:12px}#friends .who span{font-size:15px}#friends .remove{background:white;font-size:14px}
+.kana:not([hidden]){display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-height:34vh;overflow:auto;padding-bottom:4px}.kana button{padding:5px 0;font-size:17px;margin:0;box-shadow:none;border:1px solid #ddd6f8;border-radius:8px}#friends .line{margin-bottom:4px}</style></head>
 <body>
 <canvas id="app" tabindex="0" aria-label="フロアパニック"></canvas>
 <div id="splash"><h1>FLOOR<span>PANIC!</span></h1><progress id="load" value="0" max="1"></progress><p id="msg">３Ｄステージを準備中…</p></div>
 <div id="rotate">画面を横向きにしてね</div>
-<dialog id="room"><h2 id="heading"></h2><p id="info"></p><input id="url" aria-label="招待リンク" autocomplete="off" spellcheck="false"><button id="action"></button><button id="close">閉じる</button></dialog>
+<dialog id="room"><h2 id="heading"></h2><p id="info"></p><input id="url" aria-label="招待リンク" autocomplete="off" spellcheck="false"><div id="friends"></div><button id="action"></button><button id="close">閉じる</button></dialog>
 <script src="peer.js"></script>
-<script src="online.js"></script>
-<script src="Build/UnityRelease.loader.js"></script>
+<script src="online.js?v=2"></script>
+<script src="Build/UnityRelease.loader.js?v=2"></script>
 <script>
-createUnityInstance($('app'),{dataUrl:'Build/UnityRelease.data',frameworkUrl:'Build/UnityRelease.framework.js',codeUrl:'Build/UnityRelease.wasm',streamingAssetsUrl:'StreamingAssets',companyName:'Floor Panic',productName:'Floor Panic',productVersion:'1.0',devicePixelRatio:Math.min(devicePixelRatio,1.5)},p=>{$('load').value=p;$('msg').textContent='読み込み中　'+Math.round(100*p)+'％'}).then(u=>{unity=u;$('splash').hidden=true;$('app').focus();if(invited)floorCall(2,'')}).catch(e=>{$('msg').textContent='読み込めませんでした。WebGL 2対応ブラウザで開き直してください。';console.error(e)});
+createUnityInstance($('app'),{dataUrl:'Build/UnityRelease.data?v=2',frameworkUrl:'Build/UnityRelease.framework.js?v=2',codeUrl:'Build/UnityRelease.wasm?v=2',streamingAssetsUrl:'StreamingAssets',companyName:'Floor Panic',productName:'Floor Panic',productVersion:'1.0',devicePixelRatio:Math.min(devicePixelRatio,1.5)},p=>{$('load').value=p;$('msg').textContent='読み込み中　'+Math.round(100*p)+'％'}).then(u=>{unity=u;startup();$('splash').hidden=true;$('app').focus();if(invited)floorCall(2,'')}).catch(e=>{$('msg').textContent='読み込めませんでした。WebGL 2対応ブラウザで開き直してください。';console.error(e)});
 </script></body></html>
