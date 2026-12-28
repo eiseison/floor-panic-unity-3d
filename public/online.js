@@ -26,7 +26,7 @@ function connect(code,after,ticket){
  p.on('open',()=>{
  if(peer!==p)return;
  if(host){clearTimeout(timeout);up=true;notify('0');hide();if(after)after();return}
- let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:13}});
+ let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:14}});
  a.on('open',()=>a.send('hello'));
  a.on('error',failed);a.on('close',()=>fail(p));
  a.on('data',s=>{
@@ -52,7 +52,7 @@ function connect(code,after,ticket){
  const key=a.metadata?.ticket, pass=passes.get(key);
  if(inGame||!pass||pass.until<Date.now()||!book[pass.id])return a.close();
  passes.delete(key);
- if(a.metadata.version!==13){
+ if(a.metadata.version!==14){
    if(!answer)panel('更新が必要です','相手のゲームが古いようです。最新版を読み込んでから招待し直してね。',null);
    setTimeout(()=>a.close(),500);return
  }
@@ -372,3 +372,4 @@ function friendsPanel(){
    canvas.addEventListener('contextmenu',e=>e.preventDefault());
  }
 }
+
