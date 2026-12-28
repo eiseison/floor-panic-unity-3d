@@ -26,7 +26,7 @@ function connect(code,after,ticket){
  p.on('open',()=>{
  if(peer!==p)return;
  if(host){clearTimeout(timeout);up=true;notify('0');hide();if(after)after();return}
- let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:12}});
+ let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:13}});
  a.on('open',()=>a.send('hello'));
  a.on('error',failed);a.on('close',()=>fail(p));
  a.on('data',s=>{
@@ -52,7 +52,7 @@ function connect(code,after,ticket){
  const key=a.metadata?.ticket, pass=passes.get(key);
  if(inGame||!pass||pass.until<Date.now()||!book[pass.id])return a.close();
  passes.delete(key);
- if(a.metadata.version!==12){
+ if(a.metadata.version!==13){
    if(!answer)panel('更新が必要です','相手のゲームが古いようです。最新版を読み込んでから招待し直してね。',null);
    setTimeout(()=>a.close(),500);return
  }
@@ -167,7 +167,7 @@ function addName(s){
  friendNote('検索中…');
  mail.find(term,(m)=>{
    if(seq!==searchSeq||!room.open||$('heading').textContent!=='フレンド一覧')return;
-   if(m.op==='missing')return friendNote('「'+term+'」は見つかりません。友だちも通信版12を開いているか確認してね。');
+   if(m.op==='missing')return friendNote('「'+term+'」は見つかりません。友だちも通信版13を開いているか確認してね。');
    if(m.op==='wait')return friendNote('少し待ってから検索してね。');
    found=(m.matches||[m.data]).filter(r=>r&&validID(r.id)&&r.id!==uid&&nameKey(cleanName(r.name))===nameKey(term));
    if(!found.length)return friendNote('検索できませんでした。もう一度試してね。');
@@ -309,7 +309,7 @@ function sendTo(id,kind,dest='',target=''){
  a.on('error',()=>end('接続できませんでした。'));a.on('close',()=>end('相手がオフラインです。ゲームを開いてもらってね。'))
 }
 function friendsPanel(){
- panel('フレンド一覧','通信版12 ｜ 対戦時は直接通信で相手にＩＰアドレスが伝わります。知っている友だちとだけ使い、本名は使わないでね。',null);
+ panel('フレンド一覧','通信版13 ｜ 対戦時は直接通信で相手にＩＰアドレスが伝わります。知っている友だちとだけ使い、本名は使わないでね。',null);
  let box=$('friends');el(box,'b');availability();
  const top=line('privacy');
  addButton(top,privateName?'検索に表示する':'検索から隠す',()=>{privateName=!privateName;put('privateName',privateName);listMe();friendsPanel()},'alt');
