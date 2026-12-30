@@ -26,7 +26,7 @@ function connect(code,after,ticket){
  p.on('open',()=>{
  if(peer!==p)return;
  if(host){clearTimeout(timeout);up=true;notify('0');hide();if(after)after();return}
- let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:14}});
+ let a=conn[0]=p.connect(code,{reliable:true,metadata:{ticket,version:15}});
  a.on('open',()=>a.send('hello'));
  a.on('error',failed);a.on('close',()=>fail(p));
  a.on('data',s=>{
@@ -37,8 +37,8 @@ function connect(code,after,ticket){
  try{
  const f=JSON.parse(s);
  if(f.choice===undefined||f.format===undefined){fail(p,"招待した人のバージョンが古いようです。全員が最新版を開いてください。");return}
- if(![1,2].includes(f.seat)||!Array.isArray(f.names)||f.names.length!==3||f.names.some(n=>typeof n!=='string'||n.length>32))return;
- if(f.playing&&(!f.game||f.game.p?.length!==3||f.game.end?.length!==432||![-1,0,1,2].includes(f.game.winner)))return;
+ if(![1,2,3,4,5].includes(f.seat)||!Array.isArray(f.names)||f.names.length!==6||f.names.some(n=>typeof n!=='string'||n.length>32))return;
+ if(f.playing&&(!f.game||f.game.p?.length!==6||f.game.end?.length!==432||![-1,0,1,2,3,4,5].includes(f.game.winner)))return;
  if(f.playing&&!inGame)pauseNames();
  if(!f.playing&&inGame)resumeNames();
  if(!up){clearTimeout(timeout);up=true;hide()}stamp=Date.now();notify('3'+s)
@@ -52,11 +52,11 @@ function connect(code,after,ticket){
  const key=a.metadata?.ticket, pass=passes.get(key);
  if(inGame||!pass||pass.until<Date.now()||!book[pass.id])return a.close();
  passes.delete(key);
- if(a.metadata.version!==14){
+ if(a.metadata.version!==15){
    if(!answer)panel('更新が必要です','相手のゲームが古いようです。最新版を読み込んでから招待し直してね。',null);
    setTimeout(()=>a.close(),500);return
  }
- let i=!conn[1]?1:!conn[2]?2:0;
+ let i=[1,2,3,4,5].find(n=>!conn[n]);
  if(!i||playing){a.send('full');setTimeout(()=>a.close(),600);return}
  conn[i]=a;a.last=Date.now();a.friendId=pass.id;
  if(room.open&&$('heading').textContent==='フレンド一覧')hide();
@@ -277,7 +277,7 @@ function sendTo(id,kind,dest='',target=''){
  if(kind==='invite'&&conn.some(a=>a?.friendId===id))return friendNote('すでに同じロビーにいます。');
  if(kind==='invite'&&pendingInvites.has(id))return friendNote('招待済みです。相手の参加を待っています。');
  if(kind==='invite'&&!up){connect('',()=>{friendsPanel();sendTo(id,kind)});return}
- if(kind==='invite'&&(!host||playing||conn[1]&&conn[2])){friendNote('今は招待できません。人数を確認してください。');return}
+ if(kind==='invite'&&(!host||playing||[1,2,3,4,5].every(n=>conn[n]))){friendNote('今は招待できません。人数を確認してください。');return}
  const a=mail.connect(dest||'fp3-'+id,{reliable:true});if(!a){friendNote('接続できませんでした。');return}
  let done=false,accepted=false,session=peer,ticket;
  if(kind==='invite')pendingInvites.add(id);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#20174b">
-<meta name="description" content="Ghost Partyは、幽霊のキャラクターで10種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜3人で遊べます。"><link rel="alternate" type="text/plain" href="/llms.txt"><title>Ghost Party | 10種類の3Dパーティーゲーム</title>
+<meta name="description" content="Ghost Partyは、幽霊のキャラクターで11種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜6人で遊べます。"><link rel="alternate" type="text/plain" href="/llms.txt"><title>Ghost Party | 11種類の3Dパーティーゲーム</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:white;background:#171239;font-family:system-ui,"Yu Gothic",sans-serif;font-weight:700}
 canvas{position:fixed;inset:0;width:100%;height:100%;background:#21164c;touch-action:none;outline:none}
@@ -15,16 +15,37 @@ button,input{font:inherit;color:inherit;padding:12px;border-radius:14px;border:2
 [hidden]{display:none!important}#rotate{display:none}
 @media(orientation:portrait) and (pointer:coarse){#rotate{position:fixed;inset:0;display:grid;place-content:center;background:#291956;z-index:3}}
 dialog{max-height:92dvh;overflow:auto;padding:16px 20px}dialog h2{margin:2px 0 8px}dialog p{margin:10px auto;font-size:15px}#friends{display:grid;gap:10px}#friends:empty{display:none}.line{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap}.line span{flex:1;text-align:left;overflow-wrap:anywhere}.line button{padding:8px 12px;margin:1px;font-size:15px}.alt{background:#efedff}.line input{width:10rem;flex:1;margin:0;min-width:140px;font-size:15px}#friends small{font-size:14px}#friends output{color:#71316a;font-size:15px}#friends button:disabled{opacity:.6;cursor:wait}#url{font-size:16px}#friends b{background:#ecf9ff;border-radius:10px;padding:9px}#friends .who{background:#e8fbf4;padding:10px;border-radius:12px}#friends .who span{font-size:15px}#friends .remove{background:white;font-size:14px}
-.kana:not([hidden]){display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-height:34vh;overflow:auto;padding-bottom:4px}.kana button{padding:5px 0;font-size:17px;margin:0;box-shadow:none;border:1px solid #ddd6f8;border-radius:8px}#friends .line{margin-bottom:4px}#friends>b{order:-4}#friends>output{order:-3}#friends>.who{order:-2}#friends>.who span{line-height:1.5}#friends summary{cursor:pointer}#friends>.who button:not(.remove){background:#49edbd}#friends>.receive{order:-3}#friends>.match{order:-3;background:#fff6c3;border:2px solid #ffbf20}#friends>output{font-weight:800}#friends>.receive small{flex-basis:100%}#friends .receive input{font-size:16px}#friends>output:empty{display:none}#friends>.saved{order:-3}#friends>.receive{order:-2}#friends>.match{order:-1}#friends>output{order:-4}#friends>.privacy{order:1;border-top:1px solid #cec9ec;padding-top:9px}#friends>.saved button:not(.remove){min-width:5em;font-size:17px}#friends>.saved span{font-size:14px}#splash svg{margin:0 auto 1vh;height:16vh;width:auto;filter:drop-shadow(0 4px 0 #281855)}#splash:before{content:"";position:absolute;inset:0;background:radial-gradient(#fff3 2px,transparent 2.5px) 0 0/32px 32px;pointer-events:none}#msg,progress{position:relative}</style></head>
-<body><noscript><p style="position:fixed;z-index:10;background:#20174b;padding:20px">Ghost Partyは、幽霊のキャラクターで10種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜3人で遊べます。 <a style="color:#ffdf48" href="/guide.html">遊び方を読む</a></p></noscript>
-<canvas id="app" tabindex="0" aria-label="Ghost Party ３Ｄパーティーゲーム">Ghost Partyは、幽霊のキャラクターで10種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜3人で遊べます。 <a href="/guide.html">全10種目の遊び方</a></canvas>
-<div id="splash"><svg aria-hidden="true" width="108" height="96" viewBox="0 0 108 96"><g transform="rotate(11 54 48)" stroke="#271951" stroke-linejoin="round" stroke-width="5"><path fill="#fff" d="M18 78V41a36 36 0 1 1 72 0v37q0 10-9 6L70 77 56 87 41 77 28 85Q17 89 18 78Z"/><path fill="#341d62" d="M19 34H89L84 50Q65 66 57 43H51Q43 66 24 50Z"/><path stroke="#39edef" d="m29 46 7-8m28 9 7-9"/><path fill="none" d="M46 59q8 10 16 0"/></g></svg><h1>GHOST<span>PARTY</span></h1><progress id="load" value="0" max="1"></progress><p id="msg">１０種目を準備中…</p></div>
+.kana:not([hidden]){display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-height:34vh;overflow:auto;padding-bottom:4px}.kana button{padding:5px 0;font-size:17px;margin:0;box-shadow:none;border:1px solid #ddd6f8;border-radius:8px}#friends .line{margin-bottom:4px}#friends>b{order:-4}#friends>output{order:-3}#friends>.who{order:-2}#friends>.who span{line-height:1.5}#friends summary{cursor:pointer}#friends>.who button:not(.remove){background:#49edbd}#friends>.receive{order:-3}#friends>.match{order:-3;background:#fff6c3;border:2px solid #ffbf20}#friends>output{font-weight:800}#friends>.receive small{flex-basis:100%}#friends .receive input{font-size:16px}#friends>output:empty{display:none}#friends>.saved{order:-3}#friends>.receive{order:-2}#friends>.match{order:-1}#friends>output{order:-4}#friends>.privacy{order:1;border-top:1px solid #cec9ec;padding-top:9px}#friends>.saved button:not(.remove){min-width:5em;font-size:17px}#friends>.saved span{font-size:14px}#splash svg{margin:0 auto 1vh;height:16vh;width:auto;filter:drop-shadow(0 4px 0 #281855)}#splash:before{content:"";position:absolute;inset:0;background:radial-gradient(#fff3 2px,transparent 2.5px) 0 0/32px 32px;pointer-events:none}#msg,progress{position:relative}#expand{position:fixed;bottom:max(5px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 12px;font-size:clamp(11px,1.5vh,16px);background:#211a4ceb;color:white;border:1px solid #b0a8ff;border-radius:30px;z-index:2;margin:0;box-shadow:none;touch-action:manipulation}
+#expand:focus-visible{outline:3px solid gold}#fsinfo{position:fixed;bottom:45px;left:50%;transform:translateX(-50%);z-index:2;padding:10px;background:#211a4c;border-radius:10px;text-align:center;font-size:14px}
+</style></head>
+<body><noscript><p style="position:fixed;z-index:10;background:#20174b;padding:20px">Ghost Partyは、幽霊のキャラクターで11種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜6人で遊べます。 <a style="color:#ffdf48" href="/guide.html">遊び方を読む</a></p></noscript>
+<canvas id="app" tabindex="0" aria-label="Ghost Party ３Ｄパーティーゲーム">Ghost Partyは、幽霊のキャラクターで11種目を競うUnityの3Dパーティーゲームです。1人でCPUと対戦するか、フレンドを招待して2〜6人で遊べます。 <a href="/guide.html">全11種目の遊び方</a></canvas>
+<div id="splash"><svg aria-hidden="true" width="108" height="96" viewBox="0 0 108 96"><g transform="rotate(11 54 48)" stroke="#271951" stroke-linejoin="round" stroke-width="5"><path fill="#fff" d="M18 78V41a36 36 0 1 1 72 0v37q0 10-9 6L70 77 56 87 41 77 28 85Q17 89 18 78Z"/><path fill="#341d62" d="M19 34H89L84 50Q65 66 57 43H51Q43 66 24 50Z"/><path stroke="#39edef" d="m29 46 7-8m28 9 7-9"/><path fill="none" d="M46 59q8 10 16 0"/></g></svg><h1>GHOST<span>PARTY</span></h1><progress id="load" value="0" max="1"></progress><p id="msg">１１種目を準備中…</p></div>
 <div id="rotate">画面を横向きにしてね</div>
 <dialog id="room"><h2 id="heading"></h2><p id="info"></p><input id="url" aria-label="ニックネーム" autocomplete="off" spellcheck="false"><div id="friends"></div><button id="action"></button><button id="close">閉じる</button></dialog>
-<script src="peer.js"></script>
-<script src="online.js?v=14"></script>
-<script src="Build/UnityRelease.loader.js?v=14"></script>
+<button id="expand" type="button" hidden>⛶ 全画面</button>
+<div role="status" id="fsinfo" hidden></div>
 <script>
-createUnityInstance($('app'),{dataUrl:'Build/UnityRelease.data?v=14',frameworkUrl:'Build/UnityRelease.framework.js?v=14',codeUrl:'Build/UnityRelease.wasm?v=14',streamingAssetsUrl:'StreamingAssets',companyName:'Floor Panic',productName:'Floor Panic',productVersion:'1.0',devicePixelRatio:Math.min(devicePixelRatio,1.5)},p=>{$('load').value=p;$('msg').textContent='読み込み中　'+Math.round(100*p)+'％'}).then(u=>{unity=u;startup();$('splash').hidden=true;$('app').focus();}).catch(e=>{$('msg').textContent='読み込めませんでした。WebGL 2対応ブラウザで開き直してください。';console.error(e)});
+(()=>{
+ const btn=document.getElementById('expand'),info=document.getElementById('fsinfo'),root=document.documentElement;
+ const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ const sync=()=>{btn.textContent=active()?'全画面を終了':'⛶ 全画面';btn.setAttribute('aria-pressed',String(active()))};
+ const hint=()=>{info.textContent='このブラウザでは全画面にできません。別のブラウザで開いてください。';info.hidden=false;setTimeout(()=>info.hidden=true,4300)};
+ document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+ btn.onclick=async()=>{
+   try{
+     if(active())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+     else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+     sync()
+   }catch{hint()}
+   document.getElementById('app').focus()
+ };
+})();
+</script>
+<script src="peer.js"></script>
+<script src="online.js?v=15"></script>
+<script src="Build/UnityRelease.loader.js?v=15"></script>
+<script>
+createUnityInstance($('app'),{dataUrl:'Build/UnityRelease.data?v=15',frameworkUrl:'Build/UnityRelease.framework.js?v=15',codeUrl:'Build/UnityRelease.wasm?v=15',streamingAssetsUrl:'StreamingAssets',companyName:'Floor Panic',productName:'Floor Panic',productVersion:'1.0',devicePixelRatio:Math.min(devicePixelRatio,1.5)},p=>{$('load').value=p;$('msg').textContent='読み込み中　'+Math.round(100*p)+'％'}).then(u=>{unity=u;startup();$('expand').hidden=false;$('splash').hidden=true;$('app').focus();}).catch(e=>{$('msg').textContent='読み込めませんでした。WebGL 2対応ブラウザで開き直してください。';console.error(e)});
 </script></body></html>
 
